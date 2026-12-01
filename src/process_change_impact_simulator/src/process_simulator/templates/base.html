@@ -9,7 +9,11 @@
 <body>
 <header class="topbar">
   <a class="brand" href="{{ url_for('dashboard') }}">Process Change Impact Simulator</a>
-  <nav><a href="{{ url_for('dashboard') }}">Dashboard</a><a href="{{ url_for('application.process_list') }}">Processes</a></nav>
+  <nav>
+    <a href="{{ url_for('dashboard') }}">Dashboard</a>
+    <a href="{{ url_for('application.process_list') }}">Processes</a><a href="{{ url_for('application.admin_page') }}">Administration</a>
+    <a href="{{ url_for('application.admin_page') }}">Admin</a>
+  </nav>
 </header>
 <main class="container">
   {% with messages = get_flashed_messages(with_categories=true) %}
@@ -19,6 +23,6 @@
   {% endwith %}
   {% block content %}{% endblock %}
 </main>
-<footer>Week 3 – Initial Integrated Working System</footer>
+<footer>Process Change Impact Simulator</footer>
 </body>
 </html>
