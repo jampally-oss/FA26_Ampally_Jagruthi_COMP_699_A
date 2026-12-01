@@ -180,7 +180,15 @@ def register_routes(app):
         for node_id,data in g.nodes(data=True):
             x,y=positions[node_id]
             nodes.append({"id":node_id,"name":data["name"],"kind":data["activity_type"],"x":x,"y":y})
-        return render_template("graph.html",process=process,nodes=nodes,edges=edges,width=width,height=height)
+        selected_id = request.args.get("activity_id", type=int)
+        affected_ids = set()
+        if selected_id is not None and selected_id in g:
+            affected_ids = {selected_id} | set(nx.descendants(g, selected_id))
+        for node in nodes:
+            node["selected"] = node["id"] == selected_id
+            node["affected"] = node["id"] in affected_ids and node["id"] != selected_id
+        return render_template("graph.html",process=process,nodes=nodes,edges=edges,width=width,height=height,
+                               selected_id=selected_id)
 
     @bp.post("/processes/<int:pid>/scenarios")
     def scenario_form(pid):
