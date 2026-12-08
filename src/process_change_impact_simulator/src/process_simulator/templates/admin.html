@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Administration{% endblock %}
+{% block content %}
+<h1>Administration</h1>
+<p class="muted">Administrator-only process and error management.</p>
+<section class="panel"><h2>Stored processes</h2>
+{% if processes %}<ul>{% for p in processes %}<li><a href="{{ url_for('application.process_detail',pid=p.id) }}">{{ p.name }}</a> — process #{{ p.id }}</li>{% endfor %}</ul>{% else %}<p>No saved processes.</p>{% endif %}
+</section>
+<section class="panel"><div class="section-heading"><h2>Application error log</h2><form method="post" action="{{ url_for('application.admin_clear_errors') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger" type="submit">Clear error log</button></form></div>
+{% if errors %}<table><thead><tr><th>ID</th><th>Category</th><th>Message</th><th>Date</th></tr></thead><tbody>{% for e in errors %}<tr><td>{{ e.id }}</td><td>{{ e.category }}</td><td>{{ e.message }}</td><td>{{ e.created_at }}</td></tr>{% endfor %}</tbody></table>{% else %}<p>No application errors recorded.</p>{% endif %}
+</section>
+{% endblock %}
