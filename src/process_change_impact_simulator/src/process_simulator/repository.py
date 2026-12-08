@@ -18,9 +18,9 @@ def dependencies(path, pid):
     with connect(path) as db:
         return [dict(r) for r in db.execute("SELECT * FROM dependencies WHERE process_id=? ORDER BY id", (pid,))]
 
-def create_process(path, name, description=""):
+def create_process(path, name, description="", created_by_user_id=None):
     with connect(path) as db:
-        return db.execute("INSERT INTO processes(name,description) VALUES(?,?)", (name, description)).lastrowid
+        return db.execute("INSERT INTO processes(name,description,created_by_user_id) VALUES(?,?,?)", (name, description, created_by_user_id)).lastrowid
 
 def update_process(path, pid, name, description):
     with connect(path) as db:
@@ -77,10 +77,10 @@ def set_endpoints(path, pid, start, end):
         if end is not None:
             db.execute("UPDATE activities SET is_end=1 WHERE id=? AND process_id=?", (end, pid))
 
-def create_scenario(path, pid, name, description=""):
+def create_scenario(path, pid, name, description="", created_by_user_id=None):
     with connect(path) as db:
-        return db.execute("INSERT INTO scenarios(process_id,name,description) VALUES(?,?,?)",
-                          (pid, name, description)).lastrowid
+        return db.execute("INSERT INTO scenarios(process_id,name,description,created_by_user_id) VALUES(?,?,?,?)",
+                          (pid, name, description, created_by_user_id)).lastrowid
 
 def scenarios(path, pid):
     with connect(path) as db:
