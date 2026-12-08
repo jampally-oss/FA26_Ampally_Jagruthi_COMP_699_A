@@ -20,7 +20,10 @@ def register_routes(app):
         return current_app.config["DATABASE_PATH"]
 
     def body():
-        return request.get_json(silent=True) or {}
+        data = request.get_json(silent=True)
+        if data is None: return {}
+        if not isinstance(data, dict): abort(400, description='Request body must be a JSON object.')
+        return data
 
     def process_or_404(pid):
         item = repo.process(dbpath(), pid)
@@ -28,14 +31,36 @@ def register_routes(app):
             abort(404, description="Process not found.")
         return item
 
+    from process_simulator.security import current_user, visible_processes
+
+    @bp.before_request
+    def authorize():
+        if request.endpoint == 'application.health':
+            return
+        user = current_user()
+        if not user:
+            if request.path.startswith('/api/'):
+                abort(401, description='Authentication is required.')
+            return redirect(url_for('login'))
+        admin = user['role'] == 'admin'
+        if request.path.startswith(('/admin', '/api/admin')) and not admin:
+            abort(403)
+        if user['role'] == 'manager' and (request.method not in ('GET', 'HEAD', 'OPTIONS') or request.endpoint == 'application.api_export'):
+            abort(403)
+        pid = (request.view_args or {}).get('pid')
+        if pid is not None:
+            item = process_or_404(pid)
+            if user['role'] == 'analyst' and item['created_by_user_id'] != user['id']:
+                abort(403)
+
     @bp.get("/processes")
     def process_list():
-        return render_template("process_list.html", processes=repo.list_processes(dbpath()))
+        return render_template("process_list.html", processes=visible_processes(dbpath()))
 
     @bp.post("/processes")
     def process_create_form():
         try:
-            item = create_process(dbpath(), request.form.to_dict())
+            item = create_process(dbpath(), request.form.to_dict(), current_user()["id"])
             flash("Process saved.", "success")
             return redirect(url_for("application.process_detail", pid=item["id"]))
         except ValueError as exc:
@@ -214,7 +239,7 @@ def register_routes(app):
                 raise ValueError("Invalid scenario target.")
             if change_type not in allowed:
                 raise ValueError("Invalid change type for the selected target.")
-            sid=repo.create_scenario(dbpath(),pid,name,request.form.get("description",""))
+            sid=repo.create_scenario(dbpath(),pid,name,request.form.get("description",""),current_user()["id"])
             repo.add_scenario_change(dbpath(),sid,target_type,target_id,change_type,value)
             flash("Scenario saved separately from the original process.","success")
         except Exception as exc:
@@ -284,7 +309,7 @@ def register_routes(app):
 
     @bp.get("/admin")
     def admin_page():
-        return render_template("admin.html",processes=repo.list_processes(dbpath()),errors=repo.errors(dbpath()))
+        return render_template("admin.html",processes=visible_processes(dbpath()),errors=repo.errors(dbpath()))
 
     @bp.post("/admin/errors/clear")
     def admin_clear_errors():
@@ -299,14 +324,14 @@ def register_routes(app):
     @bp.post("/api/processes")
     def api_create_process():
         try:
-            item=create_process(dbpath(),body())
+            item=create_process(dbpath(),body(),current_user()["id"])
             return jsonify(item),201
         except ValueError as exc:
             abort(400,description=str(exc))
 
     @bp.get("/api/processes")
     def api_list_processes():
-        return jsonify(repo.list_processes(dbpath()))
+        return jsonify(visible_processes(dbpath()))
 
     @bp.get("/api/processes/<int:pid>")
     def api_detail(pid):
@@ -376,12 +401,12 @@ def register_routes(app):
             result=edit_dependency(dbpath(),pid,did,int(data["predecessor_id"]),
                 int(data["successor_id"]),data.get("condition_expression",""))
             return jsonify(result)
+        except DependencyError as exc:
+            abort(409,description=str(exc))
         except (KeyError,TypeError,ValueError) as exc:
             abort(400,description=str(exc))
         except LookupError as exc:
             abort(404,description=str(exc))
-        except DependencyError as exc:
-            abort(409,description=str(exc))
 
     @bp.delete("/api/processes/<int:pid>/dependencies/<int:did>")
     def api_delete_dependency(pid,did):
@@ -406,10 +431,23 @@ def register_routes(app):
         except LookupError as exc:
             abort(404,description=str(exc))
 
+    @bp.post('/import')
+    def import_form():
+        try:
+            uploaded = request.files.get('file')
+            if not uploaded: raise ValueError('Select a JSON file.')
+            result = import_json(dbpath(), json.load(uploaded.stream), current_user()['id'])
+            flash('Process imported.', 'success')
+            return redirect(url_for('application.process_detail', pid=result['process']['id']))
+        except (ValueError, UnicodeError) as exc:
+            repo.log_error(dbpath(), 'import_validation', str(exc))
+            flash(str(exc), 'error')
+            return redirect(url_for('dashboard'))
+
     @bp.post("/api/import")
     def api_import():
         try:
-            return jsonify(import_json(dbpath(),body())),201
+            return jsonify(import_json(dbpath(),body(),current_user()["id"])),201
         except ValueError as exc:
             repo.log_error(dbpath(),"import_validation",str(exc))
             abort(400,description=str(exc))
@@ -432,7 +470,7 @@ def register_routes(app):
         if not isinstance(changes,list):
             abort(400,description="changes must be a list.")
         valid_targets={"activity","dependency"}
-        sid=repo.create_scenario(dbpath(),pid,data["name"].strip(),data.get("description",""))
+        sid=repo.create_scenario(dbpath(),pid,data["name"].strip(),data.get("description",""),current_user()["id"])
         try:
             for change in changes:
                 target_type=change["target_type"]
