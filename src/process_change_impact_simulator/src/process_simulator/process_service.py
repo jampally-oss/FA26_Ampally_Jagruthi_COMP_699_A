@@ -4,11 +4,11 @@ from process_simulator.validators import validate_process_payload, validate_acti
 class ValidationError(ValueError):
     pass
 
-def create_process(path, payload):
+def create_process(path, payload, created_by_user_id=None):
     errors = validate_process_payload(payload)
     if errors:
         raise ValidationError(" ".join(errors))
-    pid = repo.create_process(path, payload["name"].strip(), payload.get("description", "").strip())
+    pid = repo.create_process(path, payload["name"].strip(), payload.get("description", "").strip(), created_by_user_id)
     return repo.process(path, pid)
 
 def add_activity(path, pid, payload):
