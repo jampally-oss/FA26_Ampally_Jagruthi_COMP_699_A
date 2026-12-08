@@ -17,4 +17,8 @@ def app(tmp_path):
 
 @pytest.fixture
 def client(app):
-    return app.test_client()
+    from process_simulator.auth_service import create_user
+    create_user(app.config['DATABASE_PATH'], 'testadmin', 'admin@example.test', 'test-password', 'admin')
+    client = app.test_client()
+    client.post('/login', data={'username':'testadmin','password':'test-password'})
+    return client
