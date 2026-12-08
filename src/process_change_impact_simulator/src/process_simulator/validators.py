@@ -16,7 +16,7 @@ def validate_activity_payload(data):
     errors = []
     if not isinstance(data.get("name"), str) or not data["name"].strip():
         errors.append("Activity name is required.")
-    if data.get("activity_type", "task") not in ACTIVITY_TYPES:
+    if not isinstance(data.get("activity_type", "task"), str) or data.get("activity_type", "task") not in ACTIVITY_TYPES:
         errors.append("Activity type must be task, decision, approval, or output.")
     for field in ("description", "condition_expression"):
         if not isinstance(data.get(field, ""), str):
